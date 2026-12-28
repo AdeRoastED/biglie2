@@ -3748,10 +3748,19 @@ let installed=false;
 window.addEventListener("appinstalled",()=>{ installed=true; installAsk=null; say2("Installed! Find it on your home screen."); });
 /* no button when the game is already opened from the home screen */
 const canInstall=()=>!installed&&!navigator.standalone&&!(window.matchMedia&&["standalone","fullscreen"].some(k=>matchMedia("(display-mode: "+k+")").matches));
+let installTap=false;
 function install(){
-  if(installAsk){ const p=installAsk; installAsk=null; try{ p.prompt(); return; }catch(e){} }
+  /* Chrome only opens its install box when the finger lifts, so wait for that */
+  if(installAsk){ installTap=true; return; }
   mode="install";
 }
+window.addEventListener("pointercancel",()=>{ installTap=false; });
+window.addEventListener("pointerup",()=>{
+  if(!installTap) return; installTap=false;
+  const p=installAsk; if(!p) return;
+  const byHand=()=>{ installAsk=null; mode="install"; };
+  try{ Promise.resolve(p.prompt()).then(()=>p.userChoice).then(c=>{ installAsk=null; if(c&&c.outcome==="accepted") say2("Installing. Look on your home screen soon."); }).catch(byHand); }catch(e){ byHand(); }
+});
 function drawInstall(){
   panel("Install the game",()=>{mode="menu";});
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
