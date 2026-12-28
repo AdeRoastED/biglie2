@@ -1711,7 +1711,7 @@ function sendChallenge(kind,lv,v,name){
   const msg="Beat me in Marblish! Level "+orderNo(lv)+" ("+LEVELS[lv].name+"), "+(kind==="trial"?"Time Trial":"Shell Hunt")+": "+scoreText(kind,v)+". My code: "+code;
   const show=()=>codeBox("Copy this and send it",msg);
   const copy=()=>{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(()=>say2("Copied! Now send it."),show); else show(); };
-  if(navigator.share) navigator.share({text:msg}).catch(e=>{ if(!e||e.name!=="AbortError") copy(); }); else copy();
+  whenLifted(()=>{ if(navigator.share) navigator.share({text:msg}).catch(e=>{ if(!e||e.name!=="AbortError") copy(); }); else copy(); });
 }
 function enterChallenge(){
   codeBox("Paste your friend's code","",t=>{ const k=readTrack(t); if(k){ drawW=k.w; drawWild=k.wild; drawXs=k.xs; mode="draw"; return; } const c=readCode(t); if(!c){ say2("That code does not work."); return; }
@@ -3721,7 +3721,7 @@ function drawOptions(){
     row("Words: "+["All","Few","None"][SET.words],"#1f86e8",()=>{ SET.words=(SET.words+1)%3; if(SET.words){ words=[]; banner=null; toast=null; } });
     row("Screen shake: "+(SET.shake?"On":"Off"),"#e8604c",()=>{ SET.shake=SET.shake?0:1; });
     row("Calm motion: "+(SET.calm?"On":"Off"),"#f0a500",()=>{ SET.calm=SET.calm?0:1; });
-    if(document.documentElement.requestFullscreen) row("Full screen: "+(document.fullscreenElement?"On":"Off"),"#1f86e8",()=>{ const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); if(p&&p.then&&!document.fullscreenElement) p.then(()=>{ const o=window.screen.orientation; if(o&&o.lock) o.lock("portrait").catch(()=>{}); },()=>{}); if(p&&p.catch) p.catch(()=>say2("Full screen does not work here.")); });
+    if(document.documentElement.requestFullscreen) row("Full screen: "+(document.fullscreenElement?"On":"Off"),"#1f86e8",()=>whenLifted(()=>{ const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); if(p&&p.then&&!document.fullscreenElement) p.then(()=>{ const o=window.screen.orientation; if(o&&o.lock) o.lock("portrait").catch(()=>{}); },()=>{}); if(p&&p.catch) p.catch(()=>say2("Full screen does not work here.")); }));
   }
 }
 const HOW=[
@@ -3748,19 +3748,20 @@ let installed=false;
 window.addEventListener("appinstalled",()=>{ installed=true; installAsk=null; say2("Installed! Find it on your home screen."); });
 /* no button when the game is already opened from the home screen */
 const canInstall=()=>!installed&&!navigator.standalone&&!(window.matchMedia&&["standalone","fullscreen"].some(k=>matchMedia("(display-mode: "+k+")").matches));
-let installTap=false;
-function install(){
-  /* Chrome only opens its install box when the finger lifts, so wait for that */
-  if(installAsk){ installTap=true; return; }
-  mode="install";
-}
-window.addEventListener("pointercancel",()=>{ installTap=false; });
-window.addEventListener("pointerup",()=>{
-  if(!installTap) return; installTap=false;
+/* Chrome only allows install, share and full screen when the finger lifts, so those wait for that */
+let lifted=null;
+function whenLifted(fn){ if(window.event&&window.event.type==="pointerdown") lifted=fn; else fn(); }
+window.addEventListener("pointercancel",()=>{ lifted=null; });
+window.addEventListener("pointerup",()=>{ const fn=lifted; lifted=null; if(fn) fn(); });
+function askInstall(){
   const p=installAsk; if(!p) return;
   const byHand=()=>{ installAsk=null; mode="install"; };
   try{ Promise.resolve(p.prompt()).then(()=>p.userChoice).then(c=>{ installAsk=null; if(c&&c.outcome==="accepted") say2("Installing. Look on your home screen soon."); }).catch(byHand); }catch(e){ byHand(); }
-});
+}
+function install(){
+  if(installAsk){ whenLifted(askInstall); return; }
+  mode="install";
+}
 function drawInstall(){
   panel("Install the game",()=>{mode="menu";});
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
